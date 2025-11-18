@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>3R - Pedido Online</title>
+<style>
+  :root{
+    --primary:#25D366;
+    --accent:#ff6b35;
+    --bg:#fafafa;
+    --card:#fff;
+    --muted:#777;
+    --radius:12px;
+  }
+  *{box-sizing:border-box}
+  body{font-family:Inter,Segoe UI,Arial; background:var(--bg); margin:0; color:#222}
+  .wrap{max-width:1100px;margin:18px auto;padding:16px}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  h1{margin:0}
+  .top-actions{display:flex;gap:8px;align-items:center}
+  button{cursor:pointer}
+  .grid{display:grid;grid-template-columns:1fr 360px;gap:14px}
+  .card{background:var(--card);border-radius:var(--radius);padding:12px;box-shadow:0 8px 30px rgba(0,0,0,0.05)}
+  .products{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+  .prod{border-radius:10px;overflow:hidden;background:#fff;display:flex;flex-direction:column;cursor:pointer;transition:0.18s;box-shadow:0 6px 18px rgba(0,0,0,0.04)}
+  .prod:hover{transform:translateY(-6px)}
+  .prod img{width:100%;height:140px;object-fit:cover;display:block}
+  .prod-body{padding:10px;flex:1;display:flex;flex-direction:column;justify-content:space-between}
+  .prod-title{font-weight:700}
+  .prod-desc{color:var(--muted);font-size:13px;margin-top:6px}
+  .prod-bottom{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+  .price{font-weight:800;color:var(--accent)}
+  .btn-primary{background:var(--primary);color:#fff;border:0;padding:8px 12px;border-radius:8px; font-weight:700}
+  .btn-ghost{background:#f3f3f3;border:0;padding:8px 10px;border-radius:8px}
+  /* cart */
+  #cartList{max-height:420px;overflow:auto}
+  .cart-item{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px dashed #eee}
+  .small{font-size:13px;color:var(--muted)}
+  .total{font-size:20px;font-weight:800;margin-top:8px;color:var(--accent)}
+  .input{width:100%;padding:8px;border-radius:8px;border:1px solid #eee;margin-top:8px}
+  /* modal */
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,0.45);display:none;align-items:center;justify-content:center;z-index:999}
+  .modal-card{width:420px;background:#fff;padding:14px;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,0.3)}
+  .modal-row{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+  .addon-list{max-height:120px;overflow:auto;margin-top:8px}
+  /* admin */
+  .admin-panel{margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .small-muted{color:var(--muted);font-size:13px}
+  @media(max-width:880px){.grid{grid-template-columns:1fr}.modal-card{width:92%}}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>🍔 3R - Pedido Online</h1>
+      <div class="top-actions">
+        <div class="small-muted">Horário: Seg-Sex 11h-22h • Sáb 11h-23h</div>
+        <button id="openAdminBtn" class="btn-ghost">Painel Admin</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- produtos -->
+      <div class="card">
+        <h3>Cardápio</h3>
+        <div id="categoryTabs" style="display:flex;gap:8px;margin:10px 0"></div>
+        <div id="products" class="products"></div>
+      </div>
+
+      <!-- carrinho -->
+      <div class="card">
+        <h3>Carrinho</h3>
+        <div id="cartList"></div>
+        <div class="total">Total: <span id="total">R$ 0,00</span></div>
+
+        <input id="name" class="input" placeholder="Seu nome">
+        <input id="address" class="input" placeholder="Endereço (ou 'Retirada')">
+        <input id="phone" class="input" placeholder="Telefone">
+
+        <button id="finalize" class="btn-primary" style="width:100%;margin-top:10px">Finalizar Pedido</button>
+
+        <div style="margin-top:10px" class="small-muted">Ao finalizar, o pedido será enviado e poderá ser impresso automaticamente na cozinha.</div>
+      </div>
+    </div>
+
+    <!-- ADMIN -->
+    <div id="admin" class="card" style="display:none;margin-top:12px">
+      <h3>Painel Admin</h3>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input id="newName" placeholder="Nome do produto" class="input" style="width:40%">
+        <input id="newPrice" placeholder="Preço R$" class="input" style="width:20%">
+        <input id="newImage" placeholder="images/nome.jpg" class="input" style="width:30%">
+        <select id="newCategory" class="input" style="width:10%">
+          <option value="Lanches">Lanches</option>
+          <option value="Pastéis">Pastéis</option>
+          <option value="Passaportes">Passaportes</option>
+        </select>
+        <button id="addProduct" class="btn-primary">Adicionar</button>
+      </div>
+
+      <div style="margin-top:12px">
+        <button id="saveProducts" class="btn-ghost">Salvar alterações</button>
+        <button id="reloadProducts" class="btn-ghost">Recarregar do servidor</button>
+        <div class="small-muted" style="margin-top:8px">Você pode editar preços, nomes e imagens diretamente na lista abaixo (clique em editar).</div>
+      </div>
+
+      <div id="adminList" style="margin-top:12px"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: quantidade + adicionais custom -->
+  <div id="modal" class="modal">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong id="modalTitle">Produto</strong>
+        <button onclick="closeModal()" style="background:none;border:0;cursor:pointer;font-weight:700">X</button>
+      </div>
+
+      <img id="modalImg" src="" style="width:100%;height:160px;object-fit:cover;border-radius:8px;margin-top:8px">
+
+      <div class="modal-row">
+        <div>
+          <div class="small-muted">Quantidade</div>
+          <div style="display:flex;gap:8px;margin-top:6px;align-items:center">
+            <button class="btn-ghost" onclick="changeModalQty(-1)">-</button>
+            <div id="modalQty" style="min-width:28px;text-align:center;font-weight:700">1</div>
+            <button class="btn-ghost" onclick="changeModalQty(1)">+</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="small-muted">Preço unit.</div>
+          <div id="modalPrice" style="font-weight:800;margin-top:6px">R$ 0,00</div>
+        </div>
+      </div>
+
+      <hr>
+
+      <div>
+        <div class="small-muted">Adicionais (digite nome e preço)</div>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <input id="addonName" placeholder="Ex: Queijo" class="input" style="width:60%">
+          <input id="addonPrice" placeholder="Preco R$" class="input" style="width:40%" type="number" step="0.01" min="0">
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn-primary" onclick="addCustomAddon()">Adicionar</button>
+          <button class="btn-ghost" onclick="clearAddons()">Limpar</button>
+        </div>
+
+        <div class="addon-list" id="addonList"></div>
+      </div>
+
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+        <button class="btn-primary" onclick="addModalToCart()">Adicionar ao Carrinho</button>
+        <button class="btn-ghost" onclick="closeModal()">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ---------------- Configuration ---------------- */
+const API_BASE = ""; // "" = mesmo host; se servidor rodar em outro host coloque http://IP:3000
+const BACKEND_URL = API_BASE || "http://localhost:3000";
+const WHATSAPP_NUMBER = "55SEUNUMERO"; // troque aqui para envio via wa.me (ex: 5511999999999)
+
+/* ---------- Estado ---------- */
+let PRODUCTS = []; // carregado do servidor (ou do products.json)
+let currentCategory = "";
+let cart = {}; // key -> {id,title,price,qty,addons:[]}
+let currentModalProduct = null;
+let modalQty = 1;
+let modalAddons = [];
+
+/* ---------- Helpers ---------- */
+function formatBr(v){ return "R$ " + v.toFixed(2).replace(".", ","); }
+
+/* ---------- Fetch Produtos do servidor (ou products.json) ---------- */
+async function loadProducts(){
+  try{
+    const res = await fetch(BACKEND_URL + "/products");
+    PRODUCTS = await res.json();
+  }catch(e){
+    console.warn("Não conseguiu carregar do servidor, usando fallback local:", e);
+    PRODUCTS = window.__fallbackProducts || []; // fallback se necessário
+  }
+  renderCategoryTabs();
+  openCategory(Object.keys(groupByCategory())[0] || "");
+}
+
+/* agrupa por categoria */
+function groupByCategory(){
+  const out = {};
+  PRODUCTS.forEach(p=>{
+    const cat = p.category || "Sem categoria";
+    if(!out[cat]) out[cat] = [];
+    out[cat].push(p);
+  });
+  return out;
+}
+
+/* ---------- Render UI ---------- */
+function renderCategoryTabs(){
+  const cats = groupByCategory();
+  const tabs = document.getElementById("categoryTabs");
+  tabs.innerHTML = "";
+  Object.keys(cats).forEach(cat=>{
+    const b = document.createElement("button");
+    b.className = "btn-ghost";
+    b.style.borderRadius = "8px";
+    b.textContent = cat;
+    b.onclick = ()=> openCategory(cat);
+    tabs.appendChild(b);
+  });
+}
+
+function openCategory(cat){
+  currentCategory = cat;
+  const products = groupByCategory()[cat] || [];
+  const wrap = document.getElementById("products");
+  wrap.innerHTML = "";
+  products.forEach(p=>{
+    const d = document.createElement("div");
+    d.className = "prod";
+    d.innerHTML = `
+      <img src="${p.image}" alt="${p.title}" onerror="this.src='images/placeholder.jpg'">
+      <div class="prod-body">
+        <div>
+          <div class="prod-title">${p.title}</div>
+          <div class="prod-desc">${p.description || ''}</div>
+        </div>
+        <div class="prod-bottom">
+          <div class="price">${formatBr(p.price)}</div>
+          <button class="btn-primary" onclick="openModal('${p.id}')">Pedir</button>
+        </div>
+      </div>
+    `;
+    wrap.appendChild(d);
+  });
+}
+
+/* ---------- Modal (produto) ---------- */
+function openModal(productId){
+  const p = PRODUCTS.find(x=>x.id===productId);
+  if(!p) return alert("Produto não encontrado");
+  currentModalProduct = p;
+  modalQty = 1;
+  modalAddons = [];
+  document.getElementById("modalTitle").innerText = p.title;
+  document.getElementById("modalImg").src = p.image;
+  document.getElementById("modalQty").innerText = modalQty;
+  document.getElementById("modalPrice").innerText = formatBr(p.price);
+  document.getElementById("addonList").innerHTML = "";
+  document.getElementById("modal").style.display = "flex";
+}
+
+function closeModal(){
+  document.getElementById("modal").style.display = "none";
+  currentModalProduct = null;
+  modalQty = 1;
+  modalAddons = [];
+}
+
+function changeModalQty(delta){
+  modalQty = Math.max(1, modalQty + delta);
+  document.getElementById("modalQty").innerText = modalQty;
+  document.getElementById("modalPrice").innerText = formatBr(currentModalProduct.price * modalQty + modalAddons.reduce((s,a)=>s + a.price*modalQty,0));
+}
+
+/* adicionais custom */
+function addCustomAddon(){
+  const name = document.getElementById("addonName").value.trim();
+  const price = parseFloat(document.getElementById("addonPrice").value || "0");
+  if(!name || isNaN(price)){ alert("Coloque nome e preço válido"); return; }
+  modalAddons.push({name, price});
+  renderAddonList();
+  document.getElementById("addonName").value = "";
+  document.getElementById("addonPrice").value = "";
+  changeModalQty(0);
+}
+
+function renderAddonList(){
+  const wrap = document.getElementById("addonList");
+  wrap.innerHTML = "";
+  modalAddons.forEach((a, idx)=>{
+    const div = document.createElement("div");
+    div.style.display="flex";
+    div.style.justifyContent="space-between";
+    div.style.padding="6px 0";
+    div.innerHTML = `<div>${a.name} — ${formatBr(a.price)}</div><div><button class="btn-ghost" onclick="removeAddon(${idx})">Remover</button></div>`;
+    wrap.appendChild(div);
+  });
+}
+
+function removeAddon(idx){ modalAddons.splice(idx,1); renderAddonList(); changeModalQty(0); }
+function clearAddons(){ modalAddons = []; renderAddonList(); changeModalQty(0); }
+
+/* ---------- Carrinho ---------- */
+function addModalToCart(){
+  if(!currentModalProduct) return;
+  // cria chave única se tiver addons
+  const baseId = currentModalProduct.id;
+  const key = modalAddons.length ? baseId + "__" + Date.now() : baseId;
+  cart[key] = { id: currentModalProduct.id, title: currentModalProduct.title, price: currentModalProduct.price, qty: modalQty, addons: modalAddons.map(a=>({...a})) };
+  closeModal();
+  renderCart();
+}
+
+function renderCart(){
+  const wrap = document.getElementById("cartList");
+  wrap.innerHTML = "";
+  let total = 0;
+  Object.keys(cart).forEach(k=>{
+    const it = cart[k];
+    const addonsTotal = (it.addons||[]).reduce((s,a)=>s + (a.price||0), 0);
+    const lineTotal = (it.price + addonsTotal) * it.qty;
+    total += lineTotal;
+    const div = document.createElement("div");
+    div.className = "cart-item";
+    let addonsHtml = "";
+    if(it.addons && it.addons.length) addonsHtml = "<div class='small' style='margin-top:6px'>+" + it.addons.map(a=>`${a.name} (${formatBr(a.price)})`).join(", ") + "</div>";
+    div.innerHTML = `<div><strong>${it.qty}x ${it.title}</strong>${addonsHtml}</div><div style="text-align:right"><div style="font-weight:800">${formatBr(lineTotal)}</div><div style="margin-top:6px"><button class="btn-ghost" onclick="changeQty('${k}',-1)">-</button> <button class="btn-ghost" onclick="changeQty('${k}',1)">+</button> <button class="btn-ghost" onclick="removeItem('${k}')">X</button></div></div>`;
+    wrap.appendChild(div);
+  });
+  document.getElementById("total").innerText = formatBr(total);
+}
+
+function changeQty(key, delta){
+  if(!cart[key]) return;
+  cart[key].qty = Math.max(0, cart[key].qty + delta);
+  if(cart[key].qty === 0) delete cart[key];
+  renderCart();
+}
+
+function removeItem(key){ delete cart[key]; renderCart(); }
+
+/* ---------- Finalizar: enviar pedido ao backend e open WhatsApp --------- */
+document.getElementById("finalize").addEventListener("click", async ()=>{
+  const name = document.getElementById("name").value.trim();
+  const address = document.getElementById("address").value.trim();
+  const phone = document.getElementById("phone").value.trim();
+  if(!name){ alert("Preencha o nome"); return; }
+  if(Object.keys(cart).length === 0){ alert("Carrinho vazio"); return; }
+
+  const itens = Object.keys(cart).map(k=>{
+    const it = cart[k];
+    return { id: it.id, nome: it.title, qtd: it.qty, preco: it.price, addons: it.addons || [] };
+  });
+  const total = itens.reduce((s,i)=> s + i.qtd * i.preco + (i.addons ? i.addons.reduce((ss,a)=> ss + a.price * i.qtd,0) : 0), 0);
+
+  const payload = { loja: "3R", cliente: name, endereco: address, telefone: phone, itens, total, criado_em: new Date().toISOString() };
+
+  // envia para servidor
+  try{
+    const res = await fetch(BACKEND_URL + "/pedido", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(payload) });
+    const data = await res.json();
+    if(!data.ok) throw new Error("erro servidor");
+  }catch(e){
+    console.error("Falha ao enviar ao servidor:", e);
+    alert("Pedido enviado localmente, mas falha ao avisar o servidor. Verifique conexão.");
+  }
+
+  // abre whatsapp com resumo
+  let msg = `Pedido 3R - Cliente: ${name}%0A`;
+  if(phone) msg += `Tel: ${phone}%0A`;
+  if(address) msg += `End: ${address}%0A`;
+  msg += `%0AItens:%0A`;
+  Object.keys(cart).forEach(k=>{
+    const it = cart[k];
+    msg += `${it.qty}x ${it.title} - R$${(it.price).toFixed(2)}%0A`;
+    if(it.addons && it.addons.length) it.addons.forEach(a=> msg += `   + ${a.name} R$${a.price.toFixed(2)}%0A`);
+  });
+  msg += `%0ATotal: R$${total.toFixed(2)}`;
+
+  // abre whatsapp (troque WHATSAPP_NUMBER)
+  const wa = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
+  window.open(wa, "_blank");
+
+  // limpa
+  cart = {};
+  renderCart();
+  document.getElementById("name").value="";
+  document.getElementById("address").value="";
+  document.getElementById("phone").value="";
+});
+
+/* ---------------- Admin: permitir editar e salvar ---------------- */
+document.getElementById("openAdminBtn").addEventListener("click", ()=>{
+  const admin = document.getElementById("admin");
+  admin.style.display = (admin.style.display === "none" || admin.style.display === "") ? "block" : "none";
+  renderAdminList();
+});
+
+document.getElementById("addProduct").addEventListener("click", async ()=>{
+  const title = document.getElementById("newName").value.trim();
+  const price = parseFloat(document.getElementById("newPrice").value || "0");
+  const image = document.getElementById("newImage").value.trim();
+  const category = document.getElementById("newCategory").value;
+  if(!title || isNaN(price)){ return alert("Nome e preço validos"); }
+  const newProd = { id: title.toLowerCase().replace(/\s+/g,"-")+"-"+Date.now(), title, price, image, category, description:"" };
+  PRODUCTS.push(newProd);
+  renderAdminList();
+  renderCategoryTabs();
+  openCategory(category);
+});
+
+document.getElementById("saveProducts").addEventListener("click", async ()=>{
+  try{
+    const res = await fetch(BACKEND_URL + "/admin/save", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(PRODUCTS) });
+    const data = await res.json();
+    if(data.ok) alert("Salvo no servidor com sucesso");
+    else alert("Falha ao salvar");
+  }catch(e){ console.error(e); alert("Erro ao salvar no servidor") }
+});
+
+document.getElementById("reloadProducts").addEventListener("click", async ()=>{ await loadProducts(); });
+
+function renderAdminList(){
+  const wrap = document.getElementById("adminList");
+  wrap.innerHTML = "";
+  PRODUCTS.forEach((p, idx)=>{
+    const row = document.createElement("div");
+    row.style.display="flex"; row.style.gap="8px"; row.style.alignItems="center"; row.style.marginBottom="8px";
+    row.innerHTML = `<input value="${p.title}" style="flex:1;padding:8px;border-radius:8px" onchange="PRODUCTS[${idx}].title=this.value">
+                     <input value="${p.price}" style="width:90px;padding:8px;border-radius:8px" onchange="PRODUCTS[${idx}].price=parseFloat(this.value)">
+                     <input value="${p.image}" style="width:180px;padding:8px;border-radius:8px" onchange="PRODUCTS[${idx}].image=this.value">
+                     <select onchange="PRODUCTS[${idx}].category=this.value"><option ${p.category==='Lanches'?'selected':''}>Lanches</option><option ${p.category==='Pastéis'?'selected':''}>Pastéis</option><option ${p.category==='Passaportes'?'selected':''}>Passaportes</option></select>
+                     <button onclick="PRODUCTS.splice(${idx},1); renderAdminList(); renderCategoryTabs();">Remover</button>`;
+    wrap.appendChild(row);
+  });
+}
+
+/* ---------- Init ---------- */
+window.__fallbackProducts = [
+  // se servidor não estiver disponível usa isso
+  {id:"x-burger", title:"X-Burger", price:18.5, image:"images/burgers.jpg", category:"Lanches", description:"Hambúrguer artesanal, queijo e maionese"},
+  {id:"pastel-carne", title:"Pastel de Carne", price:8, image:"images/pastel.jpg", category:"Pastéis", description:"Pastel de carne"},
+  {id:"pass1", title:"Passaporte de Carne", price:12, image:"images/passaporte.jpg", category:"Passaportes", description:"Passaporte saboroso"}
+];
+
+loadProducts();
+renderCart();
+</script>
+</body>
+</html>
